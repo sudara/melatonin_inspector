@@ -105,7 +105,7 @@ namespace melatonin
                 juce::Desktop::getInstance().removeFocusChangeListener (this);
 
             // needed, otherwise removing look and feel will save bounds
-            settings->props.reset();
+            closing = true;
             setLookAndFeel (nullptr);
         }
 
@@ -166,7 +166,7 @@ namespace melatonin
         void saveBounds()
         {
             TRACE_COMPONENT();
-            if (settings->props == nullptr)
+            if (closing)
                 return;
 
             settings->props->setValue ("x", getX());
@@ -362,6 +362,7 @@ namespace melatonin
         OverlayMouseListener overlayMouseListener;
         InspectorKeyCommands keyListener { *this };
         bool rootFollowsComponentUnderMouse = false;
+        bool closing = false;
 
         // Resize our overlay when the root component changes
         void componentMovedOrResized (Component& rootComponent, bool wasMoved, bool wasResized) override
