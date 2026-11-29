@@ -82,7 +82,7 @@ namespace melatonin
             }
         }
 
-        void paintItem (juce::Graphics& g, int w, int /*h*/) override
+        void paintItem (juce::Graphics& g, int /*w*/, int /*h*/) override
         {
             TRACE_COMPONENT();
 
@@ -124,10 +124,18 @@ namespace melatonin
 
             auto name = componentString (component);
             auto font = InspectorLookAndFeel::getInspectorFont (15, juce::Font::FontStyleFlags::plain);
+            auto width = widthFor (font, name);
+
+            // Measured here, not in getItemWidth, because a new ListBox row has no row number yet and its title can crash the app
+            if (width != measuredWidth)
+            {
+                measuredWidth = width;
+                treeHasChanged();
+            }
 
             g.setFont (font);
 
-            g.drawText (name, textIndent, itemArea.getY(), w - textIndent, itemArea.getHeight(), juce::Justification::left, true);
+            g.drawText (name, textIndent, itemArea.getY(), width - textIndent, itemArea.getHeight(), juce::Justification::left, true);
         }
 
         // must override to set the disclosure triangle color
@@ -299,12 +307,11 @@ namespace melatonin
         // horizontal scrollbar automatically.
         int getItemWidth() const override
         {
-            if (!component)
-                return 0;
+            return measuredWidth;
+        }
 
-            const auto font = InspectorLookAndFeel::getInspectorFont (15, juce::Font::FontStyleFlags::plain);
-            const auto textWidth = InspectorLookAndFeel::getStringWidth (font, componentString (component));
-
+        static int widthFor (const juce::Font& font, const juce::String& text)
+        {
             // Matches paintItem(): additionalTextIndent + 7 before the text.
             // Reserve space for the keyboard-focus icon even when it's hidden,
             // so focusing an item doesn't clip its text.
@@ -312,7 +319,7 @@ namespace melatonin
             constexpr int keyboardIconSpace = additionalTextIndent + 3;
             constexpr int rightPadding = 16;
 
-            return textIndent + keyboardIconSpace + juce::roundToInt (textWidth) + rightPadding;
+            return textIndent + keyboardIconSpace + juce::roundToInt (InspectorLookAndFeel::getStringWidth (font, text)) + rightPadding;
         }
 
         std::function<void (juce::Component* c)> outlineComponentCallback;
@@ -323,6 +330,7 @@ namespace melatonin
         juce::Component::SafePointer<juce::Component> tabBar;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ComponentTreeViewItem)
         constexpr static int additionalTextIndent = 18;
+        int measuredWidth = 0;
         bool selectable = false;
         juce::Rectangle<float> disclosureRect;
 
