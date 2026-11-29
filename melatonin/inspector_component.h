@@ -77,7 +77,10 @@ namespace melatonin
                     // resulting in an unwanted click on the overlay and selection
                     if (value)
                     {
-                        juce::Timer::callAfterDelay (500, [this] { toggleOverlayCallback (true); });
+                        juce::Timer::callAfterDelay (500, [safeThis = juce::Component::SafePointer<InspectorComponent> (this)] {
+                            if (safeThis != nullptr)
+                                safeThis->toggleOverlayCallback (true);
+                        });
                     }
                     else
                         toggleOverlayCallback (false);
