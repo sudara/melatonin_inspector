@@ -78,7 +78,8 @@ namespace melatonin
                     if (value)
                     {
                         juce::Timer::callAfterDelay (500, [safeThis = juce::Component::SafePointer<InspectorComponent> (this)] {
-                            if (safeThis != nullptr)
+                            // the user can start another pick or close the inspector within these 500 ms
+                            if (safeThis != nullptr && safeThis->inspectorEnabled && !safeThis->colorPicker.isPicking())
                                 safeThis->toggleOverlayCallback (true);
                         });
                     }

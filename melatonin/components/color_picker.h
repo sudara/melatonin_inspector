@@ -214,6 +214,11 @@ namespace melatonin
             componentModelChanged (model);
         }
 
+        bool isPicking() const
+        {
+            return colorPickerButton.on;
+        }
+
         // close the picker if we are hidden
         void visibilityChanged() override
         {
