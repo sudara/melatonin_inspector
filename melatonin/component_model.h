@@ -433,6 +433,11 @@ namespace melatonin
             }
         }
 
+        void componentBeingDeleted (juce::Component&) override
+        {
+            deselectComponent();
+        }
+
 #if MELATONIN_HAS_PAINT_DIAGNOSTICS
         void componentPainted (juce::Component&, const juce::ComponentPaintDiagnostics& d) override
         {
