@@ -1,5 +1,6 @@
 #pragma once
 #include "juce_gui_basics/juce_gui_basics.h"
+#include "melatonin_inspector/melatonin/helpers/inspected_root.h"
 
 namespace melatonin
 {
@@ -8,48 +9,18 @@ namespace melatonin
     class OverlayMouseListener : public juce::MouseListener
     {
     public:
-        OverlayMouseListener()
+        explicit OverlayMouseListener (InspectedRoot& r) : root (r)
         {
-        }
-
-        ~OverlayMouseListener() override
-        {
-            if (enabled && root)
-                root->removeMouseListener (this);
-        }
-
-        void setRoot (juce::Component& c)
-        {
-            root = &c;
-
-            if (enabled)
-                root->addMouseListener (this, true);
-        }
-
-        void clearRoot()
-        {
-            if (enabled && root)
-                root->removeMouseListener (this);
-
-            root = nullptr;
         }
 
         void enable()
         {
-            if (enabled)
-                return;
-
-            enabled = true;
-            root->addMouseListener (this, true);
+            attachment.setAttached (true);
         }
 
         void disable()
         {
-            if (!enabled)
-                return;
-
-            enabled = false;
-            root->removeMouseListener (this);
+            attachment.setAttached (false);
         }
 
         void enableDragging (bool enable)
@@ -105,14 +76,18 @@ namespace melatonin
 
         void mouseExit (const juce::MouseEvent& event) override
         {
-            if (event.originalComponent == root)
+            auto* r = root.get();
+            if (r == nullptr)
+                return;
+
+            if (event.originalComponent == r)
             {
                 // TODO: Sudara is wondering if this callback is needed...
                 mouseExitCallback();
             }
 
             // not sure if there's a better way to ask "is the mouse outside the plugin now?"
-            if (!root->contains (event.getEventRelativeTo (root).position))
+            if (!r->contains (event.getEventRelativeTo (r).position))
                 outlineComponentCallback (nullptr);
         }
 
@@ -126,8 +101,8 @@ namespace melatonin
     private:
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (OverlayMouseListener)
 
-        juce::Component* root = nullptr;
-        bool enabled = false;
+        InspectedRoot& root;
+        InspectedRoot::MouseListenerAttachment attachment { root, *this };
         bool isDragging { false };
         bool dragEnabled { false };
     };

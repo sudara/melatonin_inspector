@@ -2,6 +2,7 @@
 
 #include "components/inspector_image_button.h"
 #include "components/splitter_bar.h"
+#include "helpers/inspected_root.h"
 #include "helpers/misc.h"
 #include "melatonin_inspector/melatonin/components/accesibility.h"
 #include "melatonin_inspector/melatonin/components/box_model.h"
@@ -18,12 +19,15 @@
 
 namespace melatonin
 {
-    class InspectorComponent : public juce::Component
+    class InspectorComponent : public juce::Component,
+                               private InspectedRoot::Listener
     {
     public:
-        explicit InspectorComponent()
+        explicit InspectorComponent (InspectedRoot& r) : root (r)
         {
             TRACE_COMPONENT();
+
+            root.addListener (this);
 
             setMouseClickGrabsKeyboardFocus (false);
 
@@ -103,13 +107,16 @@ namespace melatonin
                 searchBox.setText ("");
                 searchBox.giveAwayKeyboardFocus();
                 lastSearchText = {};
-                getRoot()->validateSubItems();
+                if (auto* treeRoot = getRoot())
+                    treeRoot->validateSubItems();
             };
 
             logo.onClick = []() { juce::URL ("https://github.com/sudara/melatonin_inspector/").launchInDefaultBrowser(); };
             searchBox.onTextChange = [this] {
                 auto searchText = searchBox.getText();
                 ensureTreeIsConstructed();
+                if (getRoot() == nullptr)
+                    return;
 
                 if (lastSearchText.isNotEmpty() && !searchText.startsWith (lastSearchText))
                 {
@@ -198,25 +205,17 @@ namespace melatonin
 
         ~InspectorComponent() override
         {
+            root.removeListener (this);
             tree.setRootItem (nullptr);
         }
 
-        void setRoot (juce::Component& r)
+        void rootChanged (juce::Component*, juce::Component* newRoot) override
         {
-            root = &r;
-            colorPicker.setRootComponent (root);
-
             tree.setRootItem (nullptr);
             rootItem = nullptr;
 
-            if (inspectorEnabled)
+            if (inspectorEnabled && newRoot != nullptr)
                 ensureTreeIsConstructed();
-        }
-
-        void clearRoot()
-        {
-            root = nullptr;
-            colorPicker.setRootComponent (nullptr);
         }
 
         void paint (juce::Graphics& g) override
@@ -242,6 +241,9 @@ namespace melatonin
 
             jassert (selectComponentCallback);
 
+            if (root.get() == nullptr)
+                return;
+
             // don't perform unnecessary work
             if (rootItem && rootItem.get() == getRoot())
                 return;
@@ -251,7 +253,7 @@ namespace melatonin
                 tree.setRootItem (nullptr);
 
             // construct the root item
-            rootItem = std::make_unique<ComponentTreeViewItem> (root, outlineComponentCallback, selectComponentCallback);
+            rootItem = std::make_unique<ComponentTreeViewItem> (root.get(), outlineComponentCallback, selectComponentCallback);
             tree.setRootItem (rootItem.get());
             getRoot()->setOpenness (ComponentTreeViewItem::Openness::opennessOpen);
 
@@ -466,7 +468,7 @@ namespace melatonin
 
     private:
         Component::SafePointer<Component> selectedComponent;
-        Component* root = nullptr;
+        InspectedRoot& root;
         juce::SharedResourcePointer<InspectorSettings> settings;
         ComponentModel model;
         bool inspectorEnabled = false;
@@ -481,7 +483,7 @@ namespace melatonin
         Preview preview { model };
         CollapsablePanel previewPanel { "PREVIEW", &preview };
 
-        ColorPicker colorPicker { model, preview };
+        ColorPicker colorPicker { model, preview, root };
         CollapsablePanel colorPickerPanel { "COLORS", &colorPicker };
 
         Properties properties { model };

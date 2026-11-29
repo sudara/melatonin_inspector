@@ -23,6 +23,7 @@ END_JUCE_MODULE_DECLARATION
 
 #include "melatonin/lookandfeel.h"
 #include "melatonin_inspector/melatonin/components/overlay.h"
+#include "melatonin_inspector/melatonin/helpers/inspected_root.h"
 #include "melatonin_inspector/melatonin/helpers/inspector_settings.h"
 #include "melatonin_inspector/melatonin/helpers/overlay_mouse_listener.h"
 #include "melatonin_inspector/melatonin/inspector_component.h"
@@ -31,7 +32,7 @@ END_JUCE_MODULE_DECLARATION
 
 namespace melatonin
 {
-    class Inspector : public juce::ComponentListener, public juce::DocumentWindow, private juce::Timer, public juce::FocusChangeListener
+    class Inspector : public juce::ComponentListener, public juce::DocumentWindow, private juce::Timer, public juce::FocusChangeListener, private InspectedRoot::Listener
     {
     public:
         class InspectorKeyCommands : public juce::KeyListener
@@ -73,6 +74,7 @@ namespace melatonin
             TRACE_COMPONENT();
             this->addKeyListener (&keyListener);
 
+            root.addListener (this);
             setRoot (rootComponent);
 
             // needs to come before the LNF
@@ -97,6 +99,7 @@ namespace melatonin
         ~Inspector() override
         {
             clearRoot();
+            root.removeListener (this);
 
             this->removeKeyListener (&keyListener);
 
@@ -116,35 +119,12 @@ namespace melatonin
 
         void setRoot (juce::Component& rootComponent)
         {
-            clearRoot();
-
-            root = &rootComponent;
-
-            root->addChildComponent (overlay);
-            overlay.setBounds (root->getLocalBounds());
-            root->addComponentListener (this);
-
-            // allow us to open/close the inspector by key command
-            // bit sketchy because we're modifying the source app to accept key focus
-            root->addKeyListener (&keyListener);
-            root->setWantsKeyboardFocus (true);
-
-            fpsMeter.setRoot (*root);
-            overlayMouseListener.setRoot (*root);
-            inspectorComponent.setRoot (*root);
+            root.set (&rootComponent);
         }
 
         void clearRoot()
         {
-            if (root == nullptr)
-                return;
-
-            root->removeKeyListener (&keyListener);
-            root->removeComponentListener (this);
-
-            fpsMeter.clearRoot();
-            overlayMouseListener.clearRoot();
-            inspectorComponent.clearRoot();
+            root.set (nullptr);
         }
 
         void moved() override
@@ -350,16 +330,16 @@ namespace melatonin
 
     private:
         juce::SharedResourcePointer<InspectorSettings> settings;
+        InspectedRoot root;
         juce::UndoManager* undoManager = nullptr;
         InspectorLookAndFeel inspectorLookAndFeel;
         std::unique_ptr<UndoManagerInspector> undoManagerInspector;
-        InspectorComponent inspectorComponent;
-        juce::Component::SafePointer<juce::Component> root;
+        InspectorComponent inspectorComponent { root };
         bool inspectorEnabled = false;
         bool selectionLock = false;
         Overlay overlay;
         FPSMeter fpsMeter;
-        OverlayMouseListener overlayMouseListener;
+        OverlayMouseListener overlayMouseListener { root };
         InspectorKeyCommands keyListener { *this };
         bool rootFollowsComponentUnderMouse = false;
         bool closing = false;
@@ -373,27 +353,47 @@ namespace melatonin
             }
         }
 
-        void componentBeingDeleted (juce::Component& component) override
+        void rootChanged (juce::Component* oldRoot, juce::Component* newRoot) override
         {
-            if (&component == root)
+            if (oldRoot != nullptr)
             {
-                clearRoot();
-
-                juce::Timer::callAfterDelay (50, [this, safeThis = juce::Component::SafePointer<Inspector> (this)] {
-                    if (safeThis == nullptr)
-                        return;
-
-                    auto& d = juce::Desktop::getInstance();
-                    for (int i = 0; i < d.getNumComponents(); i++)
-                    {
-                        if (auto c = d.getComponent (i); c != nullptr && c != this)
-                        {
-                            setRoot (*c);
-                            return;
-                        }
-                    }
-                });
+                oldRoot->removeKeyListener (&keyListener);
+                oldRoot->removeComponentListener (this);
+                oldRoot->removeChildComponent (&overlay);
+                oldRoot->removeChildComponent (&fpsMeter);
             }
+
+            if (newRoot == nullptr)
+                return;
+
+            newRoot->addChildComponent (overlay);
+            overlay.setBounds (newRoot->getLocalBounds());
+            newRoot->addComponentListener (this);
+
+            // allow us to open/close the inspector by key command
+            // bit sketchy because we're modifying the source app to accept key focus
+            newRoot->addKeyListener (&keyListener);
+            newRoot->setWantsKeyboardFocus (true);
+
+            newRoot->addChildComponent (fpsMeter);
+        }
+
+        void rootDeleted() override
+        {
+            juce::Timer::callAfterDelay (50, [this, safeThis = juce::Component::SafePointer<Inspector> (this)] {
+                if (safeThis == nullptr)
+                    return;
+
+                auto& d = juce::Desktop::getInstance();
+                for (int i = 0; i < d.getNumComponents(); i++)
+                {
+                    if (auto c = d.getComponent (i); c != nullptr && c != this)
+                    {
+                        setRoot (*c);
+                        return;
+                    }
+                }
+            });
         }
 
         void globalFocusChanged (Component* focusedComponent) override
@@ -404,7 +404,7 @@ namespace melatonin
 
             // This gets sent all components, even subcomponents of the inspector itself
             // (which is undesirable since we're not dogfoodiing).
-            if (focusedComponent->getPeer() == root->getPeer())
+            if (auto* r = root.get(); r != nullptr && focusedComponent->getPeer() == r->getPeer())
                 selectComponent (focusedComponent);
         }
 
@@ -412,7 +412,7 @@ namespace melatonin
         {
             for (auto& ms : juce::Desktop::getInstance().getMouseSources())
                 if (auto c = ms.getComponentUnderMouse())
-                    if (auto top = c->getTopLevelComponent(); top != nullptr && top != root && top != this)
+                    if (auto top = c->getTopLevelComponent(); top != nullptr && top != root.get() && top != this)
                         setRoot (*top);
         }
 
@@ -433,8 +433,8 @@ namespace melatonin
                 overlayMouseListener.enable();
             };
             inspectorComponent.toggleFPSCallback = [this] (const bool enable) {
-                if (enable)
-                    this->fpsMeter.setBounds (root->getLocalBounds().removeFromRight (60).removeFromTop (40));
+                if (auto* r = root.get(); enable && r != nullptr)
+                    this->fpsMeter.setBounds (r->getLocalBounds().removeFromRight (60).removeFromTop (40));
                 this->fpsMeter.setVisible (enable);
                 settings->props->setValue ("fpsEnabled", enable);
             };

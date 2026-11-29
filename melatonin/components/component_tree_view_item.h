@@ -1,5 +1,7 @@
 #pragma once
 
+#include "melatonin_inspector/melatonin/components/fps_meter.h"
+
 namespace melatonin
 {
     class Overlay;
@@ -342,7 +344,7 @@ namespace melatonin
             auto addIfValid = [&result] (juce::Component* child) {
                 // Components such as Labels can have a nullptr component child
                 // Rather than display empty placeholders in the tree view, we will hide them
-                if (child != nullptr && dynamic_cast<Overlay*> (child) == nullptr)
+                if (child != nullptr && dynamic_cast<Overlay*> (child) == nullptr && dynamic_cast<FPSMeter*> (child) == nullptr)
                     result.add (child);
             };
 
