@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../helpers/colors.h"
+#include "inspector_tooltip.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace melatonin
@@ -8,7 +9,7 @@ namespace melatonin
     // A thin vertical handle that resizes the tree/main-column split.
     // The actual layout logic stays in InspectorComponent via these callbacks.
     class SplitterBar : public juce::Component,
-                        public juce::SettableTooltipClient
+                        public InspectorTooltipClient
     {
     public:
         SplitterBar()

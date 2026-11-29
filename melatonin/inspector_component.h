@@ -193,11 +193,7 @@ namespace melatonin
 
             // Scope tooltips to the inspector window so the host app doesn't
             // need to provide a TooltipWindow for them to work.
-            tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 600);
-
-            // Tips sit over the bottom of their button and have round corners
-            tooltipWindow->setInterceptsMouseClicks (false, false);
-            tooltipWindow->setOpaque (false);
+            tooltipWindow = std::make_unique<InspectorTooltipWindow> (this);
         }
 
         ~InspectorComponent() override
@@ -496,7 +492,7 @@ namespace melatonin
         // TODO: move to its own component
         juce::TreeView tree;
         SplitterBar splitterBar;
-        std::unique_ptr<juce::TooltipWindow> tooltipWindow;
+        std::unique_ptr<InspectorTooltipWindow> tooltipWindow;
         juce::Label emptySelectionPrompt { "SelectionPrompt", "Select any component to see components tree" };
         juce::Label emptySearchLabel { "EmptySearchResultsPrompt", "No component found" };
         juce::TextEditor searchBox { "Search box" };
