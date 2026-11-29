@@ -36,6 +36,9 @@ namespace melatonin
 
             setDrawsInLeftMargin (true);
 
+            // Without this, getItemWidth cuts the selection highlight off after the text
+            setDrawsInRightMargin (true);
+
             // Make our tree self-aware
             component->addComponentListener (this);
         }
