@@ -381,7 +381,8 @@ namespace melatonin
         void rootDeleted() override
         {
             juce::Timer::callAfterDelay (50, [this, safeThis = juce::Component::SafePointer<Inspector> (this)] {
-                if (safeThis == nullptr)
+                // a host can reopen a plugin editor and set it as the root within these 50 ms
+                if (safeThis == nullptr || root.get() != nullptr)
                     return;
 
                 auto& d = juce::Desktop::getInstance();
