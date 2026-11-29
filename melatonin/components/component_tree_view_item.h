@@ -353,9 +353,12 @@ namespace melatonin
 
             auto bar = findTabBar (tabs);
 
-            if (multiPanel != nullptr && multiPanel->getCurrentTabbedComponent() != nullptr)
+            // On libstdc++ and MSVC the panel still returns its tab component while the unique_ptr deletes it
+            auto panelTabs = multiPanel != nullptr ? multiPanel->getCurrentTabbedComponent() : nullptr;
+
+            if (panelTabs != nullptr && panelTabs->getParentComponent() == multiPanel)
             {
-                addIfValid (multiPanel->getCurrentTabbedComponent());
+                addIfValid (panelTabs);
             }
             else if (bar != nullptr)
             {
