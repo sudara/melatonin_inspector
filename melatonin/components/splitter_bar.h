@@ -28,15 +28,21 @@ namespace melatonin
 
         std::function<void()> onDragEnd;
 
+        int headerHeight = 0;
+
         void paint (juce::Graphics& g) override
         {
-            // Blend the tree and main-column backgrounds so the handle reads as
-            // a divider rather than a gap in the inspector.
-            g.setGradientFill (juce::ColourGradient (colors::treeBackgroundDarker, 0.0f, 0.0f, colors::panelBackgroundDarker, (float) getWidth(), 0.0f, false));
-            g.fillAll();
+            auto bounds = getLocalBounds();
+            g.setColour (colors::headerBackground);
+            g.fillRect (bounds.removeFromTop (headerHeight));
+            g.setColour (colors::panelBackgroundDarker);
+            g.fillRect (bounds);
 
-            g.setColour (isMouseOverOrDragging() ? colors::disclosure : colors::panelLineSeparator);
-            g.fillRect (getLocalBounds().withWidth (1).withX (getWidth() / 2));
+            if (isMouseOverOrDragging())
+            {
+                g.setColour (isMouseButtonDown() ? colors::highlight : colors::disclosure);
+                g.fillRect (getLocalBounds().withWidth (1).withX (getWidth() / 2));
+            }
         }
 
         void mouseDown (const juce::MouseEvent& e) override

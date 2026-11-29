@@ -292,6 +292,7 @@ namespace melatonin
 
             auto mainCol = mainColumnBounds;
             auto headerHeight = 48;
+            splitterBar.headerHeight = headerHeight;
 
             topArea = mainCol.removeFromTop (headerHeight);
             auto toolbar = topArea;
