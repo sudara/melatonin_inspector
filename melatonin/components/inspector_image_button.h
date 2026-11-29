@@ -1,10 +1,12 @@
 #pragma once
 #include "../helpers/misc.h"
+#include "inspector_tooltip.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 
 namespace melatonin
 {
-    class InspectorImageButton : public juce::Component
+    class InspectorImageButton : public juce::Component,
+                                 public InspectorTooltipClient
     {
     public:
         bool on = false;
