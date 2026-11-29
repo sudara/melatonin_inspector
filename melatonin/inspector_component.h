@@ -77,7 +77,9 @@ namespace melatonin
                     // resulting in an unwanted click on the overlay and selection
                     if (value)
                     {
-                        juce::Timer::callAfterDelay (500, [safeThis = juce::Component::SafePointer<InspectorComponent> (this)] {
+                        // MSVC reads this in a nested lambda's init-capture as the outer lambda
+                        juce::Component::SafePointer<InspectorComponent> safeThis (this);
+                        juce::Timer::callAfterDelay (500, [safeThis] {
                             // the user can start another pick or close the inspector within these 500 ms
                             if (safeThis != nullptr && safeThis->inspectorEnabled && !safeThis->colorPicker.isPicking())
                                 safeThis->toggleOverlayCallback (true);
