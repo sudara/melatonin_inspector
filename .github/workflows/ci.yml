@@ -28,7 +28,7 @@ permissions:
 jobs:
 
   BuildAndTest:
-    name: ${{ matrix.os }} ${{ matrix.app }}
+    name: ${{ matrix.os }} ${{ matrix.app }} JUCE ${{ matrix.juce }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
 
@@ -36,14 +36,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Default: unique_ptr_enabled across all platforms on JUCE 8
-          - { app: unique_ptr_enabled,  os: ubuntu-latest, juce: JUCE8 }
-          - { app: unique_ptr_enabled,  os: macos-15,      juce: JUCE8 }
-          - { app: unique_ptr_enabled,  os: windows-2022,  juce: JUCE8 }
+          # Default: unique_ptr_enabled across all platforms on JUCE develop (JUCE 9)
+          - { app: unique_ptr_enabled,  os: ubuntu-latest, juce: develop }
+          - { app: unique_ptr_enabled,  os: macos-15,      juce: develop }
+          - { app: unique_ptr_enabled,  os: windows-2022,  juce: develop }
           # Sanity checks (single platform each)
-          - { app: unique_ptr_enabled,  os: ubuntu-latest, juce: JUCE7 }
-          - { app: unique_ptr_disabled, os: ubuntu-latest, juce: JUCE8 }
-          - { app: member_enabled,      os: ubuntu-latest, juce: JUCE8 }
+          - { app: unique_ptr_enabled,  os: ubuntu-latest, juce: 8.0.17-security }
+          - { app: unique_ptr_disabled, os: ubuntu-latest, juce: develop }
+          - { app: member_enabled,      os: ubuntu-latest, juce: develop }
 
     steps:
       - name: Checkout
@@ -82,21 +82,11 @@ jobs:
 
       - name: Configure (Windows without Ninja)
         if: runner.os == 'Windows'
-        run: |
-          if [ "${{ matrix.juce }}" == "JUCE7" ]; then
-            cmake -B Builds -DTARGET_NAME:STRING=${{ matrix.app }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache . -DJUCE7=ON
-          else 
-            cmake -B Builds -DTARGET_NAME:STRING=${{ matrix.app }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache .
-          fi
+        run: cmake -B Builds -DTARGET_NAME:STRING=${{ matrix.app }} -DJUCE_TAG=${{ matrix.juce }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache .
 
       - name: Configure (Non-Windows with Ninja)
         if: runner.os != 'Windows'
-        run: |
-            if [ "${{ matrix.juce }}" == "JUCE7" ]; then
-              cmake -B Builds -G Ninja -DTARGET_NAME:STRING=${{ matrix.app }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache . -DJUCE7=ON
-            else 
-              cmake -B Builds -G Ninja -DTARGET_NAME:STRING=${{ matrix.app }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache .
-            fi
+        run: cmake -B Builds -G Ninja -DTARGET_NAME:STRING=${{ matrix.app }} -DJUCE_TAG=${{ matrix.juce }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache .
 
       - name: Build
         run: cmake --build Builds --parallel 4
