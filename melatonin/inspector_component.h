@@ -175,7 +175,7 @@ namespace melatonin
             };
 
             // TODO: sorta sketchy to "know" the enum default...
-            tabToggle.on = settings->props->getIntValue ("selectionMode", 0);
+            tabToggle.on = settings->props->getIntValue ("inspectorSelectionMode", 0);
             tabToggle.onClick = [this] {
                 toggleSelectionMode (tabToggle.on);
             };
