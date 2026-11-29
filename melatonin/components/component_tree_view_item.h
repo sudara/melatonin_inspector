@@ -72,7 +72,7 @@ namespace melatonin
             {
                 forceSelectAndOpen (juce::dontSendNotification);
             }
-            else if (component->isParentOf (target))
+            else if (component != nullptr && component->isParentOf (target))
             {
                 jassert (target);
                 setOpen (true);
@@ -359,6 +359,7 @@ namespace melatonin
             }
             else if (bar != nullptr)
             {
+                // Inactive pages aren't children, so their rows outlive a page the app deletes and keeps the tab
                 for (int i = 0; i < bar->getNumTabs(); ++i)
                     addIfValid (tabs->getTabContentComponent (i));
             }
@@ -406,7 +407,7 @@ namespace melatonin
 
         void selectTabbedComponentChildIfNeeded()
         {
-            if (!getParentItem())
+            if (!getParentItem() || component == nullptr)
                 return;
 
             auto parent = dynamic_cast<ComponentTreeViewItem*> (getParentItem());
