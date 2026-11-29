@@ -42,9 +42,9 @@ namespace melatonin
             setColour (juce::TreeView::ColourIds::selectedItemBackgroundColourId, colors::black.withAlpha (0.0f));
             setColour (juce::TreeView::ColourIds::backgroundColourId, juce::Colours::transparentBlack);
 
-            setColour (juce::TooltipWindow::backgroundColourId, colors::treeBackgroundDarker);
-            setColour (juce::TooltipWindow::textColourId, colors::treeItemTextSelected);
-            setColour (juce::TooltipWindow::outlineColourId, colors::panelLineSeparator);
+            setColour (juce::TooltipWindow::backgroundColourId, colors::panelBackgroundLighter);
+            setColour (juce::TooltipWindow::textColourId, colors::propertyValue);
+            setColour (juce::TooltipWindow::outlineColourId, colors::iconOff);
 
             // ColourSelector sliders
             setColour (juce::ColourSelector::backgroundColourId, colors::treeBackgroundDarker);
@@ -233,6 +233,46 @@ namespace melatonin
             g.strokePath (path, juce::PathStrokeType (2.0f));
         }
 
+        juce::Rectangle<int> getTooltipBounds (const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parentArea) override
+        {
+            auto layout = layoutTooltip (text, juce::Colours::black);
+            auto bounds = juce::Rectangle<int> ((int) std::ceil (layout.getWidth()) + tooltipPaddingX * 2,
+                (int) std::ceil (layout.getHeight()) + tooltipPaddingY * 2);
+
+            // JUCE only passes the mouse position, so find the hovered icon ourselves
+            auto mouse = juce::Desktop::getInstance().getMainMouseSource();
+            auto* hovered = mouse.getComponentUnderMouse();
+
+            // A tip centred under a tall thing like the splitter would land far from the mouse
+            if (hovered == nullptr || hovered->getHeight() > 48)
+                return bounds.withPosition (pos.x > parentArea.getCentreX() ? pos.x - (bounds.getWidth() + 12) : pos.x + 24,
+                                 pos.y > parentArea.getCentreY() ? pos.y - (bounds.getHeight() + 6) : pos.y + 6)
+                    .constrainedWithin (parentArea);
+
+            auto icon = hovered->getScreenBounds() + (pos - mouse.getScreenPosition().roundToInt());
+
+            // Header buttons are 48px tall but their icons are about 24px, so measure from the middle
+            auto iconBottom = juce::jmin (icon.getBottom(), icon.getCentreY() + 12);
+
+            return bounds.withCentre ({ icon.getCentreX(), 0 })
+                .withY (iconBottom + 4)
+                .constrainedWithin (parentArea);
+        }
+
+        void drawTooltip (juce::Graphics& g, const juce::String& text, int width, int height) override
+        {
+            auto bounds = juce::Rectangle<int> (width, height).toFloat();
+
+            g.setColour (findColour (juce::TooltipWindow::backgroundColourId));
+            g.fillRoundedRectangle (bounds, 4.0f);
+
+            g.setColour (findColour (juce::TooltipWindow::outlineColourId));
+            g.drawRoundedRectangle (bounds.reduced (0.5f), 4.0f, 1.0f);
+
+            layoutTooltip (text, findColour (juce::TooltipWindow::textColourId))
+                .draw (g, bounds.reduced ((float) tooltipPaddingX, (float) tooltipPaddingY));
+        }
+
         static juce::Font getInspectorFont(float fontHeight, int styleFlags) {
             static juce::String inspectorFont;
             if (inspectorFont.isEmpty ()) {
@@ -262,6 +302,23 @@ namespace melatonin
 #else
             return font.getStringWidthFloat (text);
 #endif
+        }
+
+    private:
+        static constexpr int tooltipPaddingX = 10;
+        static constexpr int tooltipPaddingY = 7;
+
+        static juce::TextLayout layoutTooltip (const juce::String& text, juce::Colour colour)
+        {
+            juce::AttributedString s;
+            s.setWordWrap (juce::AttributedString::WordWrap::byWord);
+            s.setJustification (juce::Justification::topLeft);
+            s.setLineSpacing (3.0f);
+            s.append (text, getInspectorFont (13.0f, juce::Font::plain), colour);
+
+            juce::TextLayout layout;
+            layout.createLayoutWithBalancedLineLengths (s, 260.0f);
+            return layout;
         }
     };
 }

@@ -190,6 +190,10 @@ namespace melatonin
             // Scope tooltips to the inspector window so the host app doesn't
             // need to provide a TooltipWindow for them to work.
             tooltipWindow = std::make_unique<juce::TooltipWindow> (this, 600);
+
+            // Tips sit over the bottom of their button and have round corners
+            tooltipWindow->setInterceptsMouseClicks (false, false);
+            tooltipWindow->setOpaque (false);
         }
 
         ~InspectorComponent() override
