@@ -42,6 +42,10 @@ namespace melatonin
             addChildComponent (splitterBar);
             splitterBar.getTargetWidth = [this] { return mainColumnBounds.getWidth(); };
             splitterBar.setTargetWidth = [this] (int newWidth) { setMainColumnWidth (newWidth); };
+            splitterBar.onDragEnd = [this] {
+                settings->props->setValue ("mainColumnProportion", mainColumnProportion);
+                settings->saveIfNeeded();
+            };
             addChildComponent (emptySearchLabel);
 
             // visibilities of these are managed by the panels above
@@ -352,8 +356,6 @@ namespace melatonin
             const auto clampedWidth = juce::jlimit (minMainColumnWidth, maxMainColumnWidth, newWidth);
 
             mainColumnProportion = (double) clampedWidth / (double) available;
-            settings->props->setValue ("mainColumnProportion", mainColumnProportion);
-            settings->saveIfNeeded();
 
             resized();
             repaint();

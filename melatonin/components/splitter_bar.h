@@ -25,6 +25,8 @@ namespace melatonin
         // Called with the requested new width while dragging.
         std::function<void (int)> setTargetWidth;
 
+        std::function<void()> onDragEnd;
+
         void paint (juce::Graphics& g) override
         {
             // Blend the tree and main-column backgrounds so the handle reads as
@@ -46,6 +48,12 @@ namespace melatonin
         {
             if (setTargetWidth != nullptr)
                 setTargetWidth (dragStartWidth - (e.getScreenX() - dragStartScreenX));
+        }
+
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            if (onDragEnd != nullptr)
+                onDragEnd();
         }
 
     private:
