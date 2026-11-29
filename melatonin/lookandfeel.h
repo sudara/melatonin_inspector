@@ -199,7 +199,7 @@ namespace melatonin
             }
         }
 
-        void drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int y, int /*width*/, int height, bool isScrollbarVertical, int thumbStartPosition, int thumbSize, bool, bool) override
+        void drawScrollbar (juce::Graphics& g, juce::ScrollBar&, int x, int y, int /*width*/, int /*height*/, bool isScrollbarVertical, int thumbStartPosition, int thumbSize, bool, bool) override
         {
             g.fillAll (colors::scrollbarBackground);
 
@@ -207,7 +207,7 @@ namespace melatonin
             if (isScrollbarVertical)
                 thumbBounds = juce::Rectangle<int> (x + 5, thumbStartPosition, 10, thumbSize);
             else
-                thumbBounds = juce::Rectangle<int> (thumbStartPosition, y, thumbSize, height);
+                thumbBounds = juce::Rectangle<int> (thumbStartPosition, y + 5, thumbSize, 10);
 
             g.setColour (colors::scrollbar);
             g.fillRoundedRectangle (thumbBounds.toFloat(), 2);
