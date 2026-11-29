@@ -416,7 +416,9 @@ namespace melatonin
             auto parent = dynamic_cast<ComponentTreeViewItem*> (getParentItem());
             if (parent->hasTabbedComponent && !component->isVisible())
             {
-                dynamic_cast<juce::TabbedComponent*> (parent->component.getComponent())->setCurrentTabIndex (getIndexInParent());
+                // Tabs deleted while hidden don't rebuild the tree, so this row can outlive them
+                if (auto tabs = dynamic_cast<juce::TabbedComponent*> (parent->component.getComponent()))
+                    tabs->setCurrentTabIndex (getIndexInParent());
             }
         }
     };
