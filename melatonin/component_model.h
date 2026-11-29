@@ -221,7 +221,7 @@ namespace melatonin
                 {
                     accessiblityDetail.value = "no value interface";
                 }
-                accessiblityDetail.title = accH->getTitle();
+                accessiblityDetail.title = accessibleTitle (*selectedComponent);
                 auto role = accH->getRole();
                 switch (role)
                 {

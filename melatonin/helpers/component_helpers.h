@@ -36,6 +36,16 @@ namespace melatonin
 #endif
 namespace melatonin
 {
+    // JUCE marks spare ListBox rows past the end as ignored, and asking for their title can crash the app
+    static inline juce::String accessibleTitle (juce::Component& c)
+    {
+        auto* handler = c.isAccessible() ? c.getAccessibilityHandler() : nullptr;
+        if (handler == nullptr || handler->getCurrentState().isIgnored())
+            return {};
+
+        return handler->getTitle();
+    }
+
     // do our best to derive a useful UI string from a component
     static inline juce::String componentString (juce::Component* c)
     {
@@ -49,10 +59,9 @@ namespace melatonin
             return juce::String ("Editor: ") + editor->getAudioProcessor()->getName();
         }
 #endif
-        else if (c && c->isAccessible() && c->getAccessibilityHandler() && !c->getAccessibilityHandler()->getTitle().isEmpty())
+        else if (auto title = c ? accessibleTitle (*c) : juce::String(); title.isNotEmpty())
         {
-            auto acctitle = c->getAccessibilityHandler()->getTitle();
-            return acctitle;
+            return title;
         }
         else if (c && !c->getName().isEmpty())
         {
