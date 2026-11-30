@@ -39,5 +39,12 @@ namespace melatonin
 
             return client->getTooltip();
         }
+
+        // JUCE's tooltip timer skips other windows, so a tip would stay up after a quick move into the app
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            if (isVisible() && e.eventComponent->getPeer() != getPeer())
+                hideTip();
+        }
     };
 }

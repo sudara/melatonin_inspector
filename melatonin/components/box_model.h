@@ -194,10 +194,13 @@ namespace melatonin
 
         void labelTextChanged (juce::Label* changedLabel) override
         {
+            auto* component = model.getSelectedComponent();
+            if (component == nullptr)
+                return;
 
             if (changedLabel == &widthLabel || changedLabel == &heightLabel)
             {
-                model.getSelectedComponent()->setSize (widthLabel.getText().getIntValue(), heightLabel.getText().getIntValue());
+                component->setSize (widthLabel.getText().getIntValue(), heightLabel.getText().getIntValue());
             }
             if (changedLabel == &paddingRightLabel || changedLabel == &paddingLeftLabel
                 || changedLabel == &paddingTopLabel || changedLabel == &paddingBottomLabel)
@@ -211,9 +214,9 @@ namespace melatonin
                 auto leftVal = leftToParentLabel.getText().getIntValue();
                 auto bottomVal = bottomToParentLabel.getText().getIntValue();
                 auto rightVal = rightToParentLabel.getText().getIntValue();
-                model.getSelectedComponent()->setTopLeftPosition (leftVal, topVal);
-                model.getSelectedComponent()->setSize (model.getSelectedComponent()->getParentWidth() - rightVal - leftVal,
-                    model.getSelectedComponent()->getParentHeight() - bottomVal - topVal);
+                component->setTopLeftPosition (leftVal, topVal);
+                component->setSize (component->getParentWidth() - rightVal - leftVal,
+                    component->getParentHeight() - bottomVal - topVal);
             }
         }
 

@@ -221,7 +221,7 @@ namespace melatonin
                 {
                     accessiblityDetail.value = "no value interface";
                 }
-                accessiblityDetail.title = accH->getTitle();
+                accessiblityDetail.title = accessibleTitle (*selectedComponent);
                 auto role = accH->getRole();
                 switch (role)
                 {
@@ -431,6 +431,11 @@ namespace melatonin
             {
                 updateModel();
             }
+        }
+
+        void componentBeingDeleted (juce::Component&) override
+        {
+            deselectComponent();
         }
 
 #if MELATONIN_HAS_PAINT_DIAGNOSTICS

@@ -3,6 +3,7 @@
 #include "colour_property_component.h"
 #include "juce_gui_extra/juce_gui_extra.h"
 #include "melatonin_inspector/melatonin/components/overlay.h"
+#include "melatonin_inspector/melatonin/helpers/inspected_root.h"
 #include "preview.h"
 
 namespace melatonin
@@ -43,13 +44,15 @@ namespace melatonin
     class ColorPicker : public juce::Component,
                         private ComponentModel::Listener,
                         private juce::ComponentListener,
-                        private juce::FocusChangeListener
+                        private juce::FocusChangeListener,
+                        private InspectedRoot::Listener
     {
     public:
         std::function<void (bool)> togglePickerCallback;
 
-        explicit ColorPicker (ComponentModel& _model, Preview& p) : model (_model), preview (p)
+        explicit ColorPicker (ComponentModel& _model, Preview& p, InspectedRoot& r) : model (_model), preview (p), root (r)
         {
+            root.addListener (this);
             addAndMakeVisible (colorPickerButton);
             addAndMakeVisible (panel);
             addAndMakeVisible (rgbaToggle);
@@ -82,9 +85,7 @@ namespace melatonin
             model.removeListener (*this);
             preview.removeComponentListener (this);
             juce::Desktop::getInstance().removeFocusChangeListener (this);
-
-            if (root != nullptr && colorPickerButton.on)
-                root->removeMouseListener (this);
+            root.removeListener (this);
         }
 
         void paint (juce::Graphics& g) override
@@ -132,23 +133,23 @@ namespace melatonin
 
         void mouseEnter (const juce::MouseEvent& event) override
         {
-            if (root == nullptr)
+            if (root.get() == nullptr)
                 return;
             cursorToRestore = event.eventComponent->getMouseCursor();
             event.eventComponent->setMouseCursor (eyedropperCursor);
-            auto rootPos = event.getEventRelativeTo (root).getPosition();
+            auto rootPos = event.getEventRelativeTo (root.get()).getPosition();
             updatePicker (rootPos);
         }
 
         void mouseMove (const juce::MouseEvent& event) override
         {
-            if (root == nullptr)
+            if (root.get() == nullptr)
                 return;
 
             // we see some interaction / glitching with the target app unless we always enforce this
             // event.eventComponent->setMouseCursor (eyedropperCursor);
 
-            auto rootPos = event.getEventRelativeTo (root).getPosition();
+            auto rootPos = event.getEventRelativeTo (root.get()).getPosition();
             updatePicker (rootPos);
         }
 
@@ -160,7 +161,7 @@ namespace melatonin
 
         void mouseDown (const juce::MouseEvent& event) override
         {
-            if (root == nullptr)
+            if (root.get() == nullptr)
                 return;
 
             if (mouseDownShouldOnlyFocus)
@@ -199,11 +200,9 @@ namespace melatonin
                 mouseDownShouldOnlyFocus = true;
         }
 
-        // called from the inspector component
-        void setRootComponent (Component* newRoot)
+        void rootChanged (juce::Component*, juce::Component* newRoot) override
         {
-            root = newRoot;
-            if (root == nullptr)
+            if (newRoot == nullptr)
             {
                 selectedColor = juce::Colours::transparentBlack;
                 reset();
@@ -213,6 +212,11 @@ namespace melatonin
         void reset()
         {
             componentModelChanged (model);
+        }
+
+        bool isPicking() const
+        {
+            return colorPickerButton.on;
         }
 
         // close the picker if we are hidden
@@ -228,6 +232,8 @@ namespace melatonin
     private:
         ComponentModel& model;
         Preview& preview;
+        InspectedRoot& root;
+        InspectedRoot::MouseListenerAttachment eyedropperListener { root, *this };
 
         juce::PropertyPanel panel { "Properties" };
         InspectorImageButton colorPickerButton { "eyedropper", { 0, 6 }, true };
@@ -245,8 +251,6 @@ namespace melatonin
         int snapshotRadiusWidth = 21; // defaults align with initial dimensions of preview
         int snapshotRadiusHeight = 3;
 
-        juce::Component* root {};
-
         void togglePicker (bool on)
         {
             TRACE_COMPONENT();
@@ -254,19 +258,18 @@ namespace melatonin
             if (on)
             {
                 // get notified by all mouse activity in the target app/plugin
-                root->addMouseListener (this, true);
+                eyedropperListener.setAttached (true);
 
                 reset();
 
                 preview.setVisible (true);
                 // pick an arbitrary first position in the overlay
-                if (root != nullptr)
-                    updatePicker ({ root->getX() + 10, root->getY() + 10 });
+                if (auto* r = root.get())
+                    updatePicker ({ r->getX() + 10, r->getY() + 10 });
             }
             else
             {
-                if (root != nullptr)
-                    root->removeMouseListener (this);
+                eyedropperListener.setAttached (false);
 
                 preview.switchToPreview();
                 selectedColor = juce::Colours::transparentBlack;
@@ -305,11 +308,12 @@ namespace melatonin
         {
             TRACE_COMPONENT();
 
-            if (root == nullptr)
+            auto* r = root.get();
+            if (r == nullptr)
                 return;
 
             auto snappedBounds = juce::Rectangle<int> (positionInRoot.x - snapshotRadiusWidth, positionInRoot.y - snapshotRadiusHeight, snapshotRadiusWidth * 2 + 1, snapshotRadiusHeight * 2 + 1);
-            croppedSnapshot = std::make_unique<juce::Image> (root->createComponentSnapshot (snappedBounds, false));
+            croppedSnapshot = std::make_unique<juce::Image> (r->createComponentSnapshot (snappedBounds, false));
         }
 
         void updateSnapshotDimensions()

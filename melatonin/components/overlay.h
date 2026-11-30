@@ -108,6 +108,47 @@ namespace melatonin
             }
         }
 
+        // Anything paint() draws outside this area stays on screen after it changes
+        juce::RectangleList<int> getPaintedArea() const
+        {
+            juce::RectangleList<int> area;
+
+            if (outlinedComponent)
+                addOutline (area, outlinedBounds, 2);
+
+            if (selectedComponent)
+            {
+                addOutline (area, selectedBounds, 1);
+                addLine (area, lineFromTopToParent, 1.0f);
+                addLine (area, lineFromLeftToParent, 1.0f);
+
+                for (auto corner : { selectedBounds.getTopLeft(), selectedBounds.getTopRight(), selectedBounds.getBottomRight(), selectedBounds.getBottomLeft() })
+                    area.add (juce::Rectangle<int> (corner.translated (-5, -5), corner.translated (5, 5)));
+
+                area.add (dimensionsLabelBounds.expanded (1));
+            }
+
+            if (!hoveredBounds.isEmpty())
+            {
+                addOutline (area, hoveredBounds.reduced (1), 1);
+                addOutline (area, selectedBounds.reduced (1), 1);
+
+                for (auto& line : { lineToTopHoveredComponent, lineToLeftHoveredComponent, lineToRightHoveredComponent, lineToBottomHoveredComponent, horConnectingLineToComponent, vertConnectingLineToComponent })
+                    addLine (area, line, 2.0f);
+
+                if (distanceToTopHoveredLabel.isVisible())
+                    area.add (distanceToTopLabelBounds.expanded (1));
+                if (distanceToBottomHoveredLabel.isVisible())
+                    area.add (distanceToBottomLabelBounds.expanded (1));
+                if (distanceToLeftHoveredLabel.isVisible())
+                    area.add (distanceToLeftLabelBounds.expanded (1));
+                if (distanceToRightHoveredLabel.isVisible())
+                    area.add (distanceToRightLabelBounds.expanded (1));
+            }
+
+            return area;
+        }
+
         void resized() override
         {
             TRACE_COMPONENT();
@@ -133,7 +174,7 @@ namespace melatonin
             if (outlinedComponent)
                 outlinedBounds = getLocalAreaForOutline (component);
 
-            repaint();
+            repaintChangedAreas();
         }
 
         void resetDistanceLinesToHovered()
@@ -168,7 +209,7 @@ namespace melatonin
                 resetDistanceLinesToHovered();
             }
 
-            repaint();
+            repaintChangedAreas();
         }
 
         void selectComponent (Component* component)
@@ -200,7 +241,6 @@ namespace melatonin
             setupResizableComponent (selectedComponent);
 
             setSelectedAndResizeableBounds (component);
-            repaint();
         }
 
         void setupResizableComponent (Component* component)
@@ -247,7 +287,7 @@ namespace melatonin
                 return;
 
             selectedComponent->setMouseCursor (juce::MouseCursor::NormalCursor);
-            repaint();
+            repaintChangedAreas();
         }
 
         void mouseUp (const juce::MouseEvent& event) override
@@ -262,7 +302,6 @@ namespace melatonin
                 return;
 
             selectedComponent->setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-            repaint();
         }
 
         void mouseMove (const juce::MouseEvent&) override
@@ -270,7 +309,6 @@ namespace melatonin
             if (!selectedComponent || !isDraggingEnabled)
                 return;
             selectedComponent->setMouseCursor (juce::MouseCursor::DraggingHandCursor);
-            repaint();
         }
 
         void startDraggingComponent (const juce::MouseEvent& e)
@@ -344,6 +382,8 @@ namespace melatonin
         juce::Label dimensions;
         juce::Rectangle<int> dimensionsLabelBounds;
 
+        juce::RectangleList<int> paintedArea;
+
         juce::Rectangle<int> getLocalAreaForOutline (Component* component, int borderSize = 2)
         {
             auto boundsPlusOutline = component->getBounds().expanded (borderSize);
@@ -400,7 +440,7 @@ namespace melatonin
             calculateLinesToParent();
             if (resizable)
                 resizable->setBounds (selectedBounds);
-            repaint();
+            repaintChangedAreas();
         }
 
         void drawDistanceLabel()
@@ -609,7 +649,36 @@ namespace melatonin
             }
 
             selectedComponent = nullptr;
-            repaint();
+            repaintChangedAreas();
+        }
+
+        // The overlay covers the whole root, so a plain repaint() repaints the whole app
+        void repaintChangedAreas()
+        {
+            auto area = getPaintedArea();
+            if (area.getNumRectangles() == paintedArea.getNumRectangles() && std::equal (area.begin(), area.end(), paintedArea.begin()))
+                return;
+
+            auto dirty = paintedArea;
+            dirty.add (area);
+            for (auto& r : dirty)
+                repaint (r);
+
+            paintedArea = area;
+        }
+
+        // 1px of slack covers anti-aliasing at fractional scales
+        static void addOutline (juce::RectangleList<int>& area, juce::Rectangle<int> bounds, int thickness)
+        {
+            juce::RectangleList<int> outline (bounds.expanded (1));
+            outline.subtract (bounds.reduced (thickness + 1));
+            area.add (outline);
+        }
+
+        static void addLine (juce::RectangleList<int>& area, juce::Line<float> line, float thickness)
+        {
+            if (line.getLength() > 0)
+                area.add (juce::Rectangle<float> (line.getStart(), line.getEnd()).expanded (thickness).getSmallestIntegerContainer());
         }
     };
 

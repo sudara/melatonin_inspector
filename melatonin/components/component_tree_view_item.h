@@ -1,5 +1,7 @@
 #pragma once
 
+#include "melatonin_inspector/melatonin/components/fps_meter.h"
+
 namespace melatonin
 {
     class Overlay;
@@ -70,7 +72,7 @@ namespace melatonin
             {
                 forceSelectAndOpen (juce::dontSendNotification);
             }
-            else if (component->isParentOf (target))
+            else if (component != nullptr && component->isParentOf (target))
             {
                 jassert (target);
                 setOpen (true);
@@ -82,7 +84,7 @@ namespace melatonin
             }
         }
 
-        void paintItem (juce::Graphics& g, int w, int /*h*/) override
+        void paintItem (juce::Graphics& g, int /*w*/, int /*h*/) override
         {
             TRACE_COMPONENT();
 
@@ -124,10 +126,18 @@ namespace melatonin
 
             auto name = componentString (component);
             auto font = InspectorLookAndFeel::getInspectorFont (15, juce::Font::FontStyleFlags::plain);
+            auto width = widthFor (font, name);
+
+            // Measured here, not in getItemWidth, because a new ListBox row has no row number yet and its title can crash the app
+            if (width != measuredWidth)
+            {
+                measuredWidth = width;
+                treeHasChanged();
+            }
 
             g.setFont (font);
 
-            g.drawText (name, textIndent, itemArea.getY(), w - textIndent, itemArea.getHeight(), juce::Justification::left, true);
+            g.drawText (name, textIndent, itemArea.getY(), width - textIndent, itemArea.getHeight(), juce::Justification::left, true);
         }
 
         // must override to set the disclosure triangle color
@@ -299,12 +309,11 @@ namespace melatonin
         // horizontal scrollbar automatically.
         int getItemWidth() const override
         {
-            if (!component)
-                return 0;
+            return measuredWidth;
+        }
 
-            const auto font = InspectorLookAndFeel::getInspectorFont (15, juce::Font::FontStyleFlags::plain);
-            const auto textWidth = InspectorLookAndFeel::getStringWidth (font, componentString (component));
-
+        static int widthFor (const juce::Font& font, const juce::String& text)
+        {
             // Matches paintItem(): additionalTextIndent + 7 before the text.
             // Reserve space for the keyboard-focus icon even when it's hidden,
             // so focusing an item doesn't clip its text.
@@ -312,7 +321,7 @@ namespace melatonin
             constexpr int keyboardIconSpace = additionalTextIndent + 3;
             constexpr int rightPadding = 16;
 
-            return textIndent + keyboardIconSpace + juce::roundToInt (textWidth) + rightPadding;
+            return textIndent + keyboardIconSpace + juce::roundToInt (InspectorLookAndFeel::getStringWidth (font, text)) + rightPadding;
         }
 
         std::function<void (juce::Component* c)> outlineComponentCallback;
@@ -323,6 +332,7 @@ namespace melatonin
         juce::Component::SafePointer<juce::Component> tabBar;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ComponentTreeViewItem)
         constexpr static int additionalTextIndent = 18;
+        int measuredWidth = 0;
         bool selectable = false;
         juce::Rectangle<float> disclosureRect;
 
@@ -334,7 +344,7 @@ namespace melatonin
             auto addIfValid = [&result] (juce::Component* child) {
                 // Components such as Labels can have a nullptr component child
                 // Rather than display empty placeholders in the tree view, we will hide them
-                if (child != nullptr && dynamic_cast<Overlay*> (child) == nullptr)
+                if (child != nullptr && dynamic_cast<Overlay*> (child) == nullptr && dynamic_cast<FPSMeter*> (child) == nullptr)
                     result.add (child);
             };
 
@@ -343,12 +353,16 @@ namespace melatonin
 
             auto bar = findTabBar (tabs);
 
-            if (multiPanel != nullptr && multiPanel->getCurrentTabbedComponent() != nullptr)
+            // On libstdc++ and MSVC the panel still returns its tab component while the unique_ptr deletes it
+            auto panelTabs = multiPanel != nullptr ? multiPanel->getCurrentTabbedComponent() : nullptr;
+
+            if (panelTabs != nullptr && panelTabs->getParentComponent() == multiPanel)
             {
-                addIfValid (multiPanel->getCurrentTabbedComponent());
+                addIfValid (panelTabs);
             }
             else if (bar != nullptr)
             {
+                // Inactive pages aren't children, so their rows outlive a page the app deletes and keeps the tab
                 for (int i = 0; i < bar->getNumTabs(); ++i)
                     addIfValid (tabs->getTabContentComponent (i));
             }
@@ -396,13 +410,15 @@ namespace melatonin
 
         void selectTabbedComponentChildIfNeeded()
         {
-            if (!getParentItem())
+            if (!getParentItem() || component == nullptr)
                 return;
 
             auto parent = dynamic_cast<ComponentTreeViewItem*> (getParentItem());
             if (parent->hasTabbedComponent && !component->isVisible())
             {
-                dynamic_cast<juce::TabbedComponent*> (parent->component.getComponent())->setCurrentTabIndex (getIndexInParent());
+                // Tabs deleted while hidden don't rebuild the tree, so this row can outlive them
+                if (auto tabs = dynamic_cast<juce::TabbedComponent*> (parent->component.getComponent()))
+                    tabs->setCurrentTabIndex (getIndexInParent());
             }
         }
     };

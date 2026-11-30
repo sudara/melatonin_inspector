@@ -112,17 +112,14 @@ namespace melatonin
                     colourSelector->setLookAndFeel (&getLookAndFeel());
                     colourSelector->setSize (300, 300);
                     colourSelector->setCurrentColour (juce::Colour ((uint32_t) int (value.getValue())), juce::dontSendNotification);
-                    colourSelector->onDismiss = [this, parentRef = juce::WeakReference<juce::Component> (this), cs = colourSelector.get()]() {
-                        if (! parentRef.wasObjectDeleted())
-                        {
-                            value = (int) cs->getCurrentColour().getARGB();
-                            repaint();
-                        }
+                    // The popup outlives this row whenever the colour panel rebuilds, so it holds its own Value
+                    auto writeColour = [safeThis = juce::Component::SafePointer<Container> (this), v = value, cs = colourSelector.get()]() mutable {
+                        v = (int) cs->getCurrentColour().getARGB();
+                        if (safeThis != nullptr)
+                            safeThis->repaint();
                     };
-                    colourSelector->onChange = [this, cs = colourSelector.get()]() {
-                        value = (int) cs->getCurrentColour().getARGB();
-                        repaint();
-                    };
+                    colourSelector->onDismiss = writeColour;
+                    colourSelector->onChange = writeColour;
 
                     auto& callout = juce::CallOutBox::launchAsynchronously (std::move (colourSelector), getScreenBounds().removeFromLeft (20), nullptr);
                     callout.setLookAndFeel (&getLookAndFeel());
